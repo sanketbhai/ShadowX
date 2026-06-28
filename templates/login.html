@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Login</title>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+    height: 100%;
+    width: 100%;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #eef0f5;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background:
+        radial-gradient(circle at 20% 20%, rgba(123, 92, 255, 0.14), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255, 77, 141, 0.12), transparent 50%),
+        #05060b;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 380px;
+    padding: 36px 28px;
+    border-radius: 22px;
+    background:
+        radial-gradient(circle at 15% 0%, rgba(255, 70, 130, 0.14), transparent 45%),
+        radial-gradient(circle at 85% 100%, rgba(110, 90, 255, 0.16), transparent 50%),
+        #0b0e17;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 22px;
+}
+
+.brand-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #ff4d8d, #7b5cff);
+    box-shadow: 0 6px 20px rgba(255, 77, 141, 0.35);
+}
+
+.brand-icon svg { width: 26px; height: 26px; color: #fff; }
+
+.auth-card h2 {
+    text-align: center;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    background: linear-gradient(90deg, #ffffff, #ffd3e6);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.auth-card .subtitle {
+    text-align: center;
+    font-size: 13.5px;
+    color: #8a8da0;
+    margin-top: 6px;
+    margin-bottom: 26px;
+}
+
+form { display: flex; flex-direction: column; gap: 14px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.field label {
+    font-size: 12.5px;
+    color: #c9ccda;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.field input {
+    padding: 13px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    font-size: 16px;            /* prevents iOS auto-zoom */
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.field input::placeholder { color: #6c6f80; }
+
+.field input:focus {
+    border-color: #ff4d8d;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.submit-btn {
+    margin-top: 6px;
+    padding: 14px;
+    border: none;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, #ff4d8d, #7b5cff);
+    box-shadow: 0 8px 24px rgba(255, 77, 141, 0.3);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.submit-btn:active { transform: scale(0.97); }
+
+.message {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 13.5px;
+    color: #ff86ae;
+    min-height: 16px;
+}
+
+.signup-line {
+    margin-top: 22px;
+    text-align: center;
+    font-size: 13.5px;
+    color: #8a8da0;
+}
+
+.signup-line a {
+    color: #ff86ae;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.signup-line a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="auth-card">
+
+    <div class="brand">
+        <div class="brand-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+        </div>
+    </div>
+
+    <h2>Welcome Back</h2>
+    <p class="subtitle">Log in to continue chatting</p>
+
+    <form method="POST" action="{{ url_for('login') }}">
+        <div class="field">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" placeholder="Enter your username" required autocomplete="username">
+        </div>
+
+        <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="submit-btn">Login</button>
+    </form>
+
+    {% if message %}
+        <p class="message">{{ message }}</p>
+    {% endif %}
+
+    <p class="signup-line">Don't have an account? <a href="/signup">Sign Up</a></p>
+
+</div>
+
+<script>
+    document.querySelector("form").addEventListener("submit", function (e) {
+    const username = document.querySelector("input[name='username']").value;
+    const keyOwner = localStorage.getItem("keyOwner");
+
+    if (keyOwner && keyOwner !== username) {
+        e.preventDefault();
+        alert("This device is already registered to another account (" + keyOwner + "). Please use a different device or browser.");
+    }
+});
+</script>
+</body>
+</html>

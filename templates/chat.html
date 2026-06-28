@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="{{ url_for('static', filename='js/libsodium.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sodium.js') }}"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Chat</title>
+
+<style>
+/* =========================================================
+   RESET & BASE
+========================================================= */
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #05060b;
+    color: #eef0f5;
+}
+
+/* =========================================================
+   PAGE BACKDROP (desktop) — gives the app a "floating card"
+   look instead of stretching edge to edge
+========================================================= */
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background:
+        radial-gradient(circle at 20% 20%, rgba(123, 92, 255, 0.12), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255, 77, 141, 0.10), transparent 50%),
+        #05060b;
+}
+
+/* =========================================================
+   APP SHELL — uses dynamic viewport height so mobile
+   keyboard never zooms or squashes the layout
+========================================================= */
+.app {
+    height: 100vh;
+    height: 100dvh;     /* real fix for mobile keyboard pop */
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background:
+        radial-gradient(circle at 15% 0%, rgba(255, 70, 130, 0.16), transparent 45%),
+        radial-gradient(circle at 85% 100%, rgba(110, 90, 255, 0.18), transparent 50%),
+        #0b0e17;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 40px 100px rgba(0,0,0,0.6);
+}
+
+/* On real desktop widths, give it room to breathe and look like a card */
+@media (min-width: 640px) {
+    .app {
+        height: min(100dvh, 850px);
+        border-radius: 22px;
+        overflow: hidden;
+        margin: 24px 0;
+    }
+}
+
+/* =========================================================
+   HEADER
+========================================================= */
+.chat-header {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: rgba(20, 22, 34, 0.75);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    z-index: 50;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.profile-pic {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    position: relative;
+    background: linear-gradient(135deg, #ff4d8d, #7b5cff);
+    padding: 2px;
+}
+
+.profile-pic img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    border: 2px solid #14161f;
+}
+
+.status-dot {
+    position: absolute;
+    bottom: -1px;
+    right: -1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #2bff9e;
+    border: 2px solid #0b0e17;
+    box-shadow: 0 0 8px #2bff9e;
+}
+
+.user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.user-info h2 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: linear-gradient(90deg, #ffffff, #ffd3e6);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.user-info span {
+    font-size: 12.5px;
+    color: #2bff9e;
+    opacity: 0.85;
+}
+
+.clear-form { flex-shrink: 0; }
+
+.clear-chat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #c9ccda;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.clear-chat:hover {
+    background: rgba(255, 70, 130, 0.15);
+    border-color: rgba(255, 70, 130, 0.4);
+    color: #ff86ae;
+}
+
+/* =========================================================
+   CHAT AREA
+========================================================= */
+#chat {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 12px;
+    scroll-behavior: smooth;
+}
+
+/* hide scrollbar (no right-side bar, still scrollable) */
+#chat::-webkit-scrollbar { width: 0; height: 0; }
+#chat { scrollbar-width: none; }
+
+.message { display: flex; animation: rise 0.25s ease; }
+@keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.sent     { justify-content: flex-end; }
+.received { justify-content: flex-start; }
+
+.bubble {
+    max-width: 72%;
+    padding: 10px 15px;
+    border-radius: 20px;
+    font-size: 15px;
+    line-height: 1.4;
+    word-wrap: break-word;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.bubble b {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    opacity: 0.7;
+    margin-bottom: 2px;
+}
+
+.sent .bubble {
+    background: linear-gradient(135deg, #ff4d8d, #b14dff);
+    color: #fff;
+    border-bottom-right-radius: 6px;
+}
+
+.received .bubble {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: #eef0f5;
+    border-bottom-left-radius: 6px;
+}
+
+/* =========================================================
+   INPUT BAR
+========================================================= */
+.chat-input {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    background: rgba(20, 22, 34, 0.85);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    z-index: 50;
+}
+
+.chat-input input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+    font-size: 16px;           /* prevents iOS auto-zoom */
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.chat-input input::placeholder { color: #8a8da0; }
+
+.chat-input input:focus {
+    border-color: #ff4d8d;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.send-btn {
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ff4d8d, #7b5cff);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 4px 14px rgba(255, 77, 141, 0.35);
+}
+
+.send-btn:active { transform: scale(0.9); }
+
+.send-btn svg { width: 20px; height: 20px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+    <div class="chat-header">
+        <div class="header-left">
+            <div class="profile-pic">
+                <img src="https://cdn-icons-png.flaticon.com/512/149/149071.png" alt="Profile">
+                <span class="status-dot"></span>
+            </div>
+            <div class="user-info">
+                <h2>{{ other_user.username }}</h2>
+                <span>Online</span>
+            </div>
+        </div>
+
+        <form class="clear-form" method="POST" action="{{ url_for('clear_chat', user_id=other_user.user_id) }}">
+            <button class="clear-chat" type="submit">🗑 Clear</button>
+        </form>
+    </div>
+
+
+    <div id="chat">
+    {% for msg in messages %}
+        {% if msg.sender == session["user_id"] %}
+            <div class="message sent">
+                <div class="bubble" data-cipher="{{ msg.message }}" data-nonce="{{ msg.nonce }}"></div>
+            </div>
+        {% else %}
+            <div class="message received">
+                <div class="bubble" data-cipher="{{ msg.message }}" data-nonce="{{ msg.nonce }}">
+                    <b>{{ other_user.username }}</b>
+                </div>
+            </div>
+        {% endif %}
+    {% endfor %}
+    </div>
+
+    <div class="chat-input">
+        <input type="text" id="msg" placeholder="Type a message..." autocomplete="off">
+        <button class="send-btn" onclick="sendMessage()" disabled aria-label="Send">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+        </button>
+    </div>
+
+</div>
+
+<!-- encription code -->
+<script>
+const myPrivateKey = localStorage.getItem("privateKey");
+const otherPublicKey = "{{ other_user.public_key }}";
+let sharedKey = null;
+
+async function initEncryption() {
+    await sodium.ready;
+
+    const myPrivateKeyBytes = sodium.from_base64(myPrivateKey);
+    const otherPublicKeyBytes = sodium.from_base64(otherPublicKey);
+
+    sharedKey = sodium.crypto_box_beforenm(otherPublicKeyBytes, myPrivateKeyBytes);
+    decryptOldMessages();
+    document.querySelector(".send-btn").disabled = false; 
+}
+
+function decryptOldMessages() {
+    document.querySelectorAll(".bubble[data-cipher]").forEach(function (bubble) {
+        const plainText = decryptMessage(bubble.dataset.cipher, bubble.dataset.nonce);
+        bubble.appendChild(document.createTextNode(plainText));
+    });
+}
+
+initEncryption();
+
+
+function encryptMessage(plainText) {
+    const nonce = sodium.randombytes_buf(sodium.crypto_box_NONCEBYTES);
+    const cipherBytes = sodium.crypto_box_easy_afternm(
+        sodium.from_string(plainText),
+        nonce,
+        sharedKey
+    );
+
+    return {
+        nonce: sodium.to_base64(nonce),
+        ciphertext: sodium.to_base64(cipherBytes)
+    };
+}
+
+function decryptMessage(ciphertextB64, nonceB64) {
+    const cipherBytes = sodium.from_base64(ciphertextB64);
+    const nonceBytes = sodium.from_base64(nonceB64);
+
+    const decrypted = sodium.crypto_box_open_easy_afternm(
+        cipherBytes,
+        nonceBytes,
+        sharedKey
+    );
+
+    return sodium.to_string(decrypted);
+}
+</script>
+<!-- encription code -->
+
+
+<!-- Socket code -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+const socket = io();
+const chat = document.getElementById("chat");
+const msgInput = document.getElementById("msg");
+
+function scrollToBottom() {
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function sendMessage() {
+    const message = msgInput.value.trim();
+    if (message === "") return;
+    const encrypted = encryptMessage(message);
+    socket.emit("send_message", {
+    sender: {{ session["user_id"] }},
+    receiver: {{ other_user.user_id }},
+    message: encrypted.ciphertext,
+    nonce: encrypted.nonce
+    });
+
+    msgInput.value = "";
+    // keep focus so keyboard stays open & view doesn't jump on mobile
+    msgInput.focus();
+}
+
+
+
+socket.on("new_message", function (data) {
+    const plainText = decryptMessage(data.message, data.nonce);
+
+    const messageDiv = document.createElement("div");
+    messageDiv.classList.add("message");
+
+    const bubbleDiv = document.createElement("div");
+    bubbleDiv.classList.add("bubble");
+
+    if (data.sender == {{ session["user_id"] }}) {
+        messageDiv.classList.add("sent");
+        bubbleDiv.textContent = plainText;
+    } else {
+        messageDiv.classList.add("received");
+        const nameTag = document.createElement("b");
+        nameTag.textContent = "{{ other_user.username }}";
+        bubbleDiv.appendChild(nameTag);
+        bubbleDiv.appendChild(document.createTextNode(plainText));
+    }
+
+    messageDiv.appendChild(bubbleDiv);
+    chat.appendChild(messageDiv);
+    scrollToBottom();
+});
+
+msgInput.addEventListener("keypress", function (event) {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        sendMessage();
+    }
+});
+
+// Keep view pinned to bottom when keyboard opens/closes on mobile.
+// Using visualViewport (with a tiny delay) instead of window resize avoids
+// the keyboard-open animation racing with layout reflow, which was causing
+// the chat to momentarily scroll up and hide the first message.
+if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", function () {
+        setTimeout(scrollToBottom, 60);
+    });
+} else {
+    window.addEventListener("resize", scrollToBottom);
+}
+
+msgInput.addEventListener("focus", function () {
+    setTimeout(scrollToBottom, 150);
+});
+
+window.onload = scrollToBottom;
+</script>
+
+</body>
+</html>
